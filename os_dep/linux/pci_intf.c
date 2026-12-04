@@ -1193,6 +1193,11 @@ static struct dvobj_priv	*pci_dvobj_init(struct pci_dev *pdev, const struct pci_
 		RTW_ERR("%s : Cannot enable new PCI device\n", pci_name(pdev));
 		goto free_dvobj;
 	}
+	{
+		extern int rtw_pci_aspm_enable;
+		if (rtw_pci_aspm_enable == 0)
+			pci_disable_link_state(pdev, PCIE_LINK_STATE_L0S | PCIE_LINK_STATE_L1 | PCIE_LINK_STATE_CLKPM);
+	}
 
 #ifdef CONFIG_64BIT_DMA
 	#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0))

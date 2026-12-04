@@ -4631,7 +4631,11 @@ static int rtw_cfg80211_add_monitor_if(_adapter *padapter, char *name, struct ne
 	mon_wdev->iftype = NL80211_IFTYPE_MONITOR;
 	mon_ndev->ieee80211_ptr = mon_wdev;
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
+	ret = cfg80211_register_netdevice(mon_ndev);
+#else
 	ret = register_netdevice(mon_ndev);
+#endif
 	if (ret)
 		goto out;
 
@@ -4708,17 +4712,33 @@ static int
 			ret = -ENODEV;
 			break;
 		}
-		if (rtw_os_ndev_init(padapter, name) != _SUCCESS) {
-			RTW_WARN("ndev init fail!\n");
+		if (rtw_os_ndev_alloc(padapter) != _SUCCESS) {
+			RTW_WARN("ndev alloc fail!\n");
+			ret = -ENODEV;
+			break;
+		}
+		ndev = padapter->pnetdev;
+		wdev = ndev->ieee80211_ptr;
+		wdev->iftype = type;
+		if (rtw_os_ndev_register(padapter, name) != _SUCCESS) {
+			RTW_WARN("ndev register fail!\n");
+			rtw_os_ndev_free(padapter);
+			ndev = NULL;
+			wdev = NULL;
 			ret = -ENODEV;
 			break;
 		}
 		#if defined(CONFIG_P2P) && ((LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE))
-		if (type == NL80211_IFTYPE_P2P_CLIENT || type == NL80211_IFTYPE_P2P_GO)
-			rtw_p2p_enable(padapter, P2P_ROLE_DEVICE);
+		if (type == NL80211_IFTYPE_P2P_CLIENT) {
+			rtw_p2p_enable(padapter, P2P_ROLE_CLIENT);
+			rtw_set_802_11_infrastructure_mode(padapter, Ndis802_11Infrastructure);
+		} else if (type == NL80211_IFTYPE_P2P_GO) {
+			rtw_p2p_enable(padapter, P2P_ROLE_GO);
+			rtw_set_802_11_infrastructure_mode(padapter, Ndis802_11APMode);
+		}
 		#endif
-		ndev = padapter->pnetdev;
-		wdev = ndev->ieee80211_ptr;
+		if (type == NL80211_IFTYPE_AP)
+			rtw_set_802_11_infrastructure_mode(padapter, Ndis802_11APMode);
 		break;
 
 #if defined(CONFIG_P2P) && defined(RTW_DEDICATED_P2P_DEVICE)
@@ -4775,7 +4795,11 @@ static int cfg80211_rtw_del_virtual_intf(struct wiphy *wiphy,
 		pwdev_priv = adapter_wdev_data(adapter);
 
 		if (ndev == pwdev_priv->pmon_ndev) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
+			cfg80211_unregister_netdevice(ndev);
+#else
 			unregister_netdevice(ndev);
+#endif
 			pwdev_priv->pmon_ndev = NULL;
 			pwdev_priv->ifname_mon[0] = '\0';
 			RTW_INFO(FUNC_NDEV_FMT" remove monitor ndev\n", FUNC_NDEV_ARG(ndev));
@@ -4966,6 +4990,19 @@ static int cfg80211_rtw_start_ap(struct wiphy *wiphy, struct net_device *ndev,
 	ret = rtw_add_beacon(adapter, settings->beacon.head, settings->beacon.head_len,
 		settings->beacon.tail, settings->beacon.tail_len);
 
+	if (ret == 0) {
+		if (settings->beacon.beacon_ies && settings->beacon.beacon_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)settings->beacon.beacon_ies,
+				settings->beacon.beacon_ies_len, 0x1);
+		if (settings->beacon.proberesp_ies && settings->beacon.proberesp_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)settings->beacon.proberesp_ies,
+				settings->beacon.proberesp_ies_len, 0x2);
+		if (settings->beacon.assocresp_ies && settings->beacon.assocresp_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)settings->beacon.assocresp_ies,
+				settings->beacon.assocresp_ies_len, 0x4);
+		update_beacon(adapter, 0xFF, NULL, _TRUE);
+	}
+
 	adapter->mlmeextpriv.mlmext_info.hidden_ssid_mode = settings->hidden_ssid;
 
 	if (settings->ssid && settings->ssid_len) {
@@ -5006,8 +5043,32 @@ static int cfg80211_rtw_change_beacon(struct wiphy *wiphy, struct net_device *nd
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0))
 	ret = rtw_add_beacon(adapter, info->beacon.head, info->beacon.head_len, info->beacon.tail, info->beacon.tail_len);
+	if (ret == 0) {
+		if (info->beacon.beacon_ies && info->beacon.beacon_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)info->beacon.beacon_ies,
+				info->beacon.beacon_ies_len, 0x1);
+		if (info->beacon.proberesp_ies && info->beacon.proberesp_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)info->beacon.proberesp_ies,
+				info->beacon.proberesp_ies_len, 0x2);
+		if (info->beacon.assocresp_ies && info->beacon.assocresp_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)info->beacon.assocresp_ies,
+				info->beacon.assocresp_ies_len, 0x4);
+		update_beacon(adapter, 0xFF, NULL, _TRUE);
+	}
 #else
 	ret = rtw_add_beacon(adapter, info->head, info->head_len, info->tail, info->tail_len);
+	if (ret == 0) {
+		if (info->beacon_ies && info->beacon_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)info->beacon_ies,
+				info->beacon_ies_len, 0x1);
+		if (info->proberesp_ies && info->proberesp_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)info->proberesp_ies,
+				info->proberesp_ies_len, 0x2);
+		if (info->assocresp_ies && info->assocresp_ies_len)
+			rtw_cfg80211_set_mgnt_wpsp2pie(ndev, (char *)info->assocresp_ies,
+				info->assocresp_ies_len, 0x4);
+		update_beacon(adapter, 0xFF, NULL, _TRUE);
+	}
 #endif
 
 	return ret;
@@ -6825,7 +6886,7 @@ int rtw_pd_iface_alloc(struct wiphy *wiphy, const char *name, struct wireless_de
 
 	wdev->wiphy = wiphy;
 	wdev->iftype = NL80211_IFTYPE_P2P_DEVICE;
-	_rtw_memcpy(wdev->address, adapter_mac_addr(primary_adpt), ETH_ALEN);
+	_rtw_memcpy(wdev->address, wiphy->perm_addr, ETH_ALEN);
 
 	wiphy_data->pd_wdev = wdev;
 	*pd_wdev = wdev;
@@ -6856,11 +6917,19 @@ void rtw_pd_iface_free(struct wiphy *wiphy)
 		, MAC_ARG(wdev_address(wiphy_data->pd_wdev)));
 
 	rtnl_lock_needed = rtw_rtnl_lock_needed(dvobj);
-	if (rtnl_lock_needed)
+	if (rtnl_lock_needed) {
 		rtnl_lock();
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
+		wiphy_lock(wiphy);
+#endif
+	}
 	cfg80211_unregister_wdev(wiphy_data->pd_wdev);
-	if (rtnl_lock_needed)
+	if (rtnl_lock_needed) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
+		wiphy_unlock(wiphy);
+#endif
 		rtnl_unlock();
+	}
 
 	rtw_mfree((u8 *)wiphy_data->pd_wdev, sizeof(struct wireless_dev));
 	wiphy_data->pd_wdev = NULL;
@@ -8880,9 +8949,6 @@ static int rtw_cfg80211_set_probe_resp_wpsp2pie(struct net_device *net, char *bu
 	if (len > 0) {
 		wps_ie = rtw_get_wps_ie(buf, len, NULL, &wps_ielen);
 		if (wps_ie) {
-			uint	attr_contentlen = 0;
-			u16	uconfig_method, *puconfig_method = NULL;
-
 			#ifdef CONFIG_DEBUG_CFG80211
 			RTW_INFO("probe_resp_wps_ielen=%d\n", wps_ielen);
 			#endif
@@ -8913,26 +8979,8 @@ static int rtw_cfg80211_set_probe_resp_wpsp2pie(struct net_device *net, char *bu
 
 			}
 
-			/* add PUSH_BUTTON config_method by driver self in wpsie of probe_resp at GO Mode */
-			puconfig_method = (u16 *)rtw_get_wps_attr_content(wps_ie, wps_ielen, WPS_ATTR_CONF_METHOD , NULL, &attr_contentlen);
-			if (puconfig_method != NULL) {
-				/* struct registry_priv *pregistrypriv = &padapter->registrypriv; */
-				struct wireless_dev *wdev = padapter->rtw_wdev;
-
-				#ifdef CONFIG_DEBUG_CFG80211
-				/* printk("config_method in wpsie of probe_resp = 0x%x\n", be16_to_cpu(*puconfig_method)); */
-				#endif
-
-				#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
-				/* for WIFI-DIRECT LOGO 4.2.2, AUTO GO can't set PUSH_BUTTON flags */
-				if (wdev->iftype == NL80211_IFTYPE_P2P_GO) {
-					uconfig_method = WPS_CM_PUSH_BUTTON;
-					uconfig_method = cpu_to_be16(uconfig_method);
-
-					*puconfig_method &= ~uconfig_method;
-				}
-				#endif
-			}
+			/* Keep WPS config_methods intact (including WPS_CM_PUSH_BUTTON)
+			 * so P2P Group Formation via WPS-PBC works properly. */
 
 			_rtw_memcpy(pmlmepriv->wps_probe_resp_ie, wps_ie, wps_ielen);
 			pmlmepriv->wps_probe_resp_ie_len = wps_ielen;
