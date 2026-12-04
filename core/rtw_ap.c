@@ -131,8 +131,10 @@ static void update_BCNTIM(_adapter *padapter)
 			if (p !=  NULL)
 				offset += tmp_len + 2;
 
-			/*DS Parameter Set IE, len=3*/
-			offset += 3;
+			/*DS Parameter Set IE (only present on 2.4 GHz, absent on 5 GHz)*/
+			p = rtw_get_ie(pie + _BEACON_IE_OFFSET_, _DSSET_IE_, &tmp_len, (pnetwork_mlmeext->IELength - _BEACON_IE_OFFSET_));
+			if (p != NULL)
+				offset += tmp_len + 2;
 
 			premainder_ie = pie + offset;
 
@@ -1962,6 +1964,13 @@ int rtw_check_beacon_data(_adapter *padapter, u8 *pbuf,  int len)
 	p = rtw_get_ie(ie + _BEACON_IE_OFFSET_, _DSSET_IE_, &ie_len, (pbss_network->IELength - _BEACON_IE_OFFSET_));
 	if (p && ie_len > 0)
 		channel = *(p + 2);
+#ifdef CONFIG_80211N_HT
+	if (channel == 0) {
+		p = rtw_get_ie(ie + _BEACON_IE_OFFSET_, _HT_ADD_INFO_IE_, &ie_len, (pbss_network->IELength - _BEACON_IE_OFFSET_));
+		if (p && ie_len > 0)
+			channel = GET_HT_OP_ELE_PRI_CHL(p + 2);
+	}
+#endif
 
 	pbss_network->Configuration.DSConfig = channel;
 
@@ -2206,7 +2215,7 @@ int rtw_check_beacon_data(_adapter *padapter, u8 *pbuf,  int len)
 			pHT_caps_ie = p;
 
 			ht_cap = _TRUE;
-			network_type |= WIRELESS_11_24N;
+			network_type |= (channel > 14) ? WIRELESS_11_5N : WIRELESS_11_24N;
 
 			rtw_ht_use_default_setting(padapter);
 
@@ -2332,6 +2341,7 @@ int rtw_check_beacon_data(_adapter *padapter, u8 *pbuf,  int len)
 		pbss_network->NetworkTypeInUse = Ndis802_11OFDM24;
 		break;
 	case WIRELESS_11A:
+	case WIRELESS_11A_5N:
 		pbss_network->NetworkTypeInUse = Ndis802_11OFDM5;
 		break;
 	default:
