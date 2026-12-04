@@ -4908,6 +4908,9 @@ s32 pre_recv_entry(union recv_frame *precvframe, u8 *pphy_status)
 	if (ra_is_bmc == _FALSE) { /*unicast packets*/
 		iface = rtw_get_iface_by_macddr(primary_padapter , pda);
 		if (NULL == iface) {
+		#if defined(CONFIG_IOCTL_CFG80211) && defined(RTW_DEDICATED_P2P_DEVICE)
+			if (!rtw_cfg80211_is_pd_wdev_addr(adapter_to_wiphy(primary_padapter), pda))
+		#endif
 		#ifdef CONFIG_RTW_CFGVENDOR_RANDOM_MAC_OUI
 			if (_rtw_memcmp(pda, adapter_pno_mac_addr(primary_padapter),
 					ETH_ALEN) != _TRUE)
