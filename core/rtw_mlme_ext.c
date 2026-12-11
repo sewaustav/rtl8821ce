@@ -1262,7 +1262,12 @@ void mgt_dispatcher(_adapter *padapter, union recv_frame *precv_frame)
 
 	/* receive the frames that ra(a1) is my address or ra(a1) is bc address. */
 	if (!_rtw_memcmp(GetAddr1Ptr(pframe), adapter_mac_addr(padapter), ETH_ALEN) &&
-	    !_rtw_memcmp(GetAddr1Ptr(pframe), bc_addr, ETH_ALEN))
+	    !_rtw_memcmp(GetAddr1Ptr(pframe), bc_addr, ETH_ALEN)
+#if defined(CONFIG_IOCTL_CFG80211) && defined(RTW_DEDICATED_P2P_DEVICE)
+	    && !(wiphy_to_pd_wdev(adapter_to_wiphy(padapter)) &&
+		 _rtw_memcmp(GetAddr1Ptr(pframe), wdev_address(wiphy_to_pd_wdev(adapter_to_wiphy(padapter))), ETH_ALEN))
+#endif
+	   )
 #ifdef CONFIG_RTW_CFGVENDOR_RANDOM_MAC_OUI
 		{		
 			struct rtw_wdev_priv *pwdev_priv = adapter_wdev_data(padapter);
