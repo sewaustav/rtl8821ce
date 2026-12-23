@@ -363,6 +363,9 @@ int	rtw_pci_aspm_enable = 0x5;
 #else
 int	rtw_pci_aspm_enable;
 #endif
+#ifdef CONFIG_PCI_HCI
+int	rtw_pci_aspm_disable = 0;
+#endif
 
 #ifdef CONFIG_QOS_OPTIMIZATION
 int rtw_qos_opt_enable = 1; /* 0: disable,1:enable */
@@ -467,6 +470,8 @@ module_param(rtw_check_hw_status, int, 0644);
 
 #ifdef CONFIG_PCI_HCI
 module_param(rtw_pci_aspm_enable, int, 0644);
+module_param(rtw_pci_aspm_disable, int, 0644);
+MODULE_PARM_DESC(rtw_pci_aspm_disable, "Disable PCIe ASPM link states (L0s/L1/CLKPM) on probe (0: keep BIOS default, 1: disable)");
 #endif
 
 #ifdef CONFIG_TX_EARLY_MODE
