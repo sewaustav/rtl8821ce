@@ -237,8 +237,16 @@ struct rtw_wiphy_data {
 
 #if defined(RTW_DEDICATED_P2P_DEVICE)
 #define wiphy_to_pd_wdev(wiphy) rcu_dereference_raw(rtw_wiphy_priv(wiphy)->pd_wdev)
+static inline struct wireless_dev *wiphy_pd_wdev_access(struct wiphy *wiphy)
+{
+	return rcu_access_pointer(rtw_wiphy_priv(wiphy)->pd_wdev);
+}
 #else
 #define wiphy_to_pd_wdev(wiphy) NULL
+static inline struct wireless_dev *wiphy_pd_wdev_access(struct wiphy *wiphy)
+{
+	return NULL;
+}
 #endif
 
 #define WIPHY_FMT "%s"

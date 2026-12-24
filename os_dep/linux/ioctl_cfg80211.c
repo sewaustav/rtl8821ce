@@ -6209,6 +6209,7 @@ void rtw_cfg80211_rx_p2p_action_public(_adapter *adapter, union recv_frame *rfra
 
 indicate:
 	#if defined(RTW_DEDICATED_P2P_DEVICE)
+	rcu_read_lock();
 	if (rtw_cfg80211_redirect_pd_wdev(dvobj_to_wiphy(dvobj), get_ra(frame), &wdev))
 		if (0)
 			RTW_INFO("redirect to pd_wdev:%p\n", wdev);
@@ -6219,6 +6220,9 @@ indicate:
 #else
 	cfg80211_rx_action(adapter->pnetdev, freq, frame, frame_len, GFP_ATOMIC);
 #endif
+	#if defined(RTW_DEDICATED_P2P_DEVICE)
+	rcu_read_unlock();
+	#endif
 }
 
 void rtw_cfg80211_rx_action(_adapter *adapter, union recv_frame *rframe, const char *msg)
@@ -6850,7 +6854,7 @@ inline int rtw_cfg80211_is_p2p_scan(_adapter *adapter)
 
 #if RTW_P2P_GROUP_INTERFACE
 	#if defined(RTW_DEDICATED_P2P_DEVICE)
-	if (wiphy_to_pd_wdev(adapter_to_wiphy(adapter))) /* pd_wdev exist */
+	if (wiphy_pd_wdev_access(adapter_to_wiphy(adapter))) /* pd_wdev exist */
 		return rtw_cfg80211_is_scan_by_pd_wdev(adapter);
 	#endif
 	{
@@ -6980,9 +6984,10 @@ static void cfg80211_rtw_stop_p2p_device(struct wiphy *wiphy, struct wireless_de
 	rtw_p2p_enable(adapter, P2P_ROLE_DISABLE);
 }
 
+/* Caller must hold rcu_read_lock(); *wdev must not be used after rcu_read_unlock(). */
 inline int rtw_cfg80211_redirect_pd_wdev(struct wiphy *wiphy, u8 *ra, struct wireless_dev **wdev)
 {
-	struct wireless_dev *pd_wdev = wiphy_to_pd_wdev(wiphy);
+	struct wireless_dev *pd_wdev = rcu_dereference(rtw_wiphy_priv(wiphy)->pd_wdev);
 
 	if (pd_wdev && pd_wdev != *wdev
 		&& _rtw_memcmp(wdev_address(pd_wdev), ra, ETH_ALEN) == _TRUE
@@ -7005,7 +7010,7 @@ inline int rtw_cfg80211_is_scan_by_pd_wdev(_adapter *adapter)
 		wdev = wdev_data->scan_request->wdev;
 	_exit_critical_bh(&wdev_data->scan_req_lock, &irqL);
 
-	if (wdev && wdev == wiphy_to_pd_wdev(wiphy))
+	if (wdev && wdev == wiphy_pd_wdev_access(wiphy))
 		return 1;
 
 	return 0;
