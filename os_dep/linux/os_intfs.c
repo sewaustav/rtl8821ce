@@ -363,6 +363,9 @@ int	rtw_pci_aspm_enable = 0x5;
 #else
 int	rtw_pci_aspm_enable;
 #endif
+#ifdef CONFIG_PCI_HCI
+int	rtw_pci_aspm_disable = 0;
+#endif
 
 #ifdef CONFIG_QOS_OPTIMIZATION
 int rtw_qos_opt_enable = 1; /* 0: disable,1:enable */
@@ -467,6 +470,8 @@ module_param(rtw_check_hw_status, int, 0644);
 
 #ifdef CONFIG_PCI_HCI
 module_param(rtw_pci_aspm_enable, int, 0644);
+module_param(rtw_pci_aspm_disable, int, 0644);
+MODULE_PARM_DESC(rtw_pci_aspm_disable, "Disable PCIe ASPM link states (L0s/L1/CLKPM) on probe (0: keep BIOS default, 1: disable)");
 #endif
 
 #ifdef CONFIG_TX_EARLY_MODE
@@ -1719,7 +1724,11 @@ int rtw_os_ndev_register(_adapter *adapter, const char *name)
 	if (rtnl_lock_needed)
 		ret = (register_netdev(ndev) == 0) ? _SUCCESS : _FAIL;
 	else
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)) && defined(CONFIG_IOCTL_CFG80211)
+		ret = (cfg80211_register_netdevice(ndev) == 0) ? _SUCCESS : _FAIL;
+#else
 		ret = (register_netdevice(ndev) == 0) ? _SUCCESS : _FAIL;
+#endif
 
 	if (ret == _SUCCESS)
 		adapter->registered = 1;
@@ -1766,7 +1775,11 @@ void rtw_os_ndev_unregister(_adapter *adapter)
 		if (rtnl_lock_needed)
 			unregister_netdev(netdev);
 		else
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)) && defined(CONFIG_IOCTL_CFG80211)
+			cfg80211_unregister_netdevice(netdev);
+#else
 			unregister_netdevice(netdev);
+#endif
 	}
 
 #if defined(CONFIG_IOCTL_CFG80211) && !defined(RTW_SINGLE_WIPHY)

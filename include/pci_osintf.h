@@ -35,6 +35,8 @@
 //#define PCI_BC_ASPM_LTR	BIT4
 //#define PCI_BC_ASPM_OBFF	BIT5
 
+extern int rtw_pci_aspm_disable;
+
 void	rtw_pci_disable_aspm(_adapter *padapter);
 void	rtw_pci_enable_aspm(_adapter *padapter);
 void	PlatformClearPciPMEStatus(PADAPTER Adapter);

@@ -717,7 +717,7 @@ s32 rtl8821ce_dump_xframe(_adapter *padapter, struct xmit_frame *pxmitframe)
  */
 static u8 check_tx_desc_resource(_adapter *padapter, int prio)
 {
-	struct xmit_priv	*pxmitpriv = &padapter->xmitpriv;
+	struct xmit_priv	*pxmitpriv = &(GET_PRIMARY_ADAPTER(padapter)->xmitpriv);
 	struct rtw_tx_ring	*ring;
 
 	ring = &pxmitpriv->tx_ring[prio];
@@ -727,7 +727,7 @@ static u8 check_tx_desc_resource(_adapter *padapter, int prio)
 	 * between the tail and the head
 	 */
 
-	if ((ring->entries - ring->qlen) >= 2)
+	if (ring->entries > ring->qlen && (ring->entries - ring->qlen) >= 2)
 		return _TRUE;
 	else
 		return _FALSE;
@@ -748,7 +748,7 @@ static u8 check_nic_enough_desc_all(_adapter *padapter)
 static u8 check_nic_enough_desc(_adapter *padapter, struct pkt_attrib *pattrib)
 {
 	u32 prio;
-	struct xmit_priv	*pxmitpriv = &padapter->xmitpriv;
+	struct xmit_priv	*pxmitpriv = &(GET_PRIMARY_ADAPTER(padapter)->xmitpriv);
 	struct rtw_tx_ring	*ring;
 
 	switch (pattrib->qsel) {
@@ -779,7 +779,7 @@ static u8 check_nic_enough_desc(_adapter *padapter, struct pkt_attrib *pattrib)
 	 * for now we reserve two free descriptor as a safety boundary
 	 * between the tail and the head
 	 */
-	if ((ring->entries - ring->qlen) >= 2)
+	if (ring->entries > ring->qlen && (ring->entries - ring->qlen) >= 2)
 		return _TRUE;
 	else
 		return _FALSE;

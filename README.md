@@ -87,7 +87,21 @@ Add this to `/etc/modprobe.d/blacklist.conf`, then reinstall the driver and rebo
 
 ### PCIe Active State Power Management
 
-May conflict with this driver. To disable, add `pcie_aspm=off` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and update grub.
+May conflict with this driver (for example, causing PCIe AER `RxErr` spam). To disable ASPM for just this device without turning it off system-wide, add to `/etc/modprobe.d/rtl8821ce.conf`:
+
+```
+options 8821ce rtw_pci_aspm_disable=1
+```
+
+If firmware blocks per-device ASPM control (`pci_disable_link_state` fails), you can instead add `pcie_aspm=off` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and update grub.
+
+### Wi-Fi Direct (P2P) / Miracast
+
+Concurrent mode and dedicated P2P virtual interfaces are disabled by default to avoid changing behavior for plain client setups. To build with concurrent P2P/Miracast support:
+
+```bash
+make USER_EXTRA_CFLAGS="-DCONFIG_CONCURRENT_MODE -DRTW_P2P_GROUP_INTERFACE=1"
+```
 
 ### Lenovo Yoga laptops
 

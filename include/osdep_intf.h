@@ -108,6 +108,8 @@ int rtw_ioctl(struct net_device *dev, struct ifreq *rq, int cmd);
 int rtw_init_netdev_name(struct net_device *pnetdev, const char *ifname);
 struct net_device *rtw_init_netdev(_adapter *padapter);
 
+int rtw_os_ndev_alloc(_adapter *adapter);
+int rtw_os_ndev_register(_adapter *adapter, const char *name);
 void rtw_os_ndev_free(_adapter *adapter);
 int rtw_os_ndev_init(_adapter *adapter, const char *name);
 void rtw_os_ndev_deinit(_adapter *adapter);

@@ -18,6 +18,9 @@
 #include <hal_data.h>
 
 #include <linux/pci_regs.h>
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0))
+#include <linux/pci-aspm.h>
+#endif
 
 #ifndef CONFIG_PCI_HCI
 
@@ -1192,6 +1195,20 @@ static struct dvobj_priv	*pci_dvobj_init(struct pci_dev *pdev, const struct pci_
 	if (err != 0) {
 		RTW_ERR("%s : Cannot enable new PCI device\n", pci_name(pdev));
 		goto free_dvobj;
+	}
+	if (rtw_pci_aspm_disable) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 3, 0))
+		int aspm_ret = pci_disable_link_state(pdev,
+			PCIE_LINK_STATE_L0S | PCIE_LINK_STATE_L1 | PCIE_LINK_STATE_CLKPM);
+		if (aspm_ret)
+			dev_warn(&pdev->dev, "pci_disable_link_state failed (%d)\n", aspm_ret);
+		else
+			dev_info(&pdev->dev, "disabled PCIe ASPM link states\n");
+#else
+		pci_disable_link_state(pdev,
+			PCIE_LINK_STATE_L0S | PCIE_LINK_STATE_L1 | PCIE_LINK_STATE_CLKPM);
+		dev_info(&pdev->dev, "requested PCIe ASPM link states disable\n");
+#endif
 	}
 
 #ifdef CONFIG_64BIT_DMA

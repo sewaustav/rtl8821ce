@@ -223,7 +223,7 @@ struct rtw_wiphy_data {
 #endif
 
 #if defined(RTW_DEDICATED_P2P_DEVICE)
-	struct wireless_dev *pd_wdev; /* P2P device wdev */
+	struct wireless_dev __rcu *pd_wdev; /* P2P device wdev */
 #endif
 };
 
@@ -236,9 +236,17 @@ struct rtw_wiphy_data {
 #endif
 
 #if defined(RTW_DEDICATED_P2P_DEVICE)
-#define wiphy_to_pd_wdev(wiphy) (rtw_wiphy_priv(wiphy)->pd_wdev)
+#define wiphy_to_pd_wdev(wiphy) rcu_dereference_raw(rtw_wiphy_priv(wiphy)->pd_wdev)
+static inline struct wireless_dev *wiphy_pd_wdev_access(struct wiphy *wiphy)
+{
+	return rcu_access_pointer(rtw_wiphy_priv(wiphy)->pd_wdev);
+}
 #else
 #define wiphy_to_pd_wdev(wiphy) NULL
+static inline struct wireless_dev *wiphy_pd_wdev_access(struct wiphy *wiphy)
+{
+	return NULL;
+}
 #endif
 
 #define WIPHY_FMT "%s"
@@ -305,6 +313,19 @@ int rtw_cfg80211_redirect_pd_wdev(struct wiphy *wiphy, u8 *ra, struct wireless_d
 int rtw_cfg80211_is_scan_by_pd_wdev(_adapter *adapter);
 int rtw_pd_iface_alloc(struct wiphy *wiphy, const char *name, struct wireless_dev **pd_wdev);
 void rtw_pd_iface_free(struct wiphy *wiphy);
+static inline bool rtw_cfg80211_is_pd_wdev_addr(struct wiphy *wiphy, const u8 *addr)
+{
+	struct wireless_dev *pd_wdev;
+	bool match = false;
+
+	rcu_read_lock();
+	pd_wdev = rcu_dereference(rtw_wiphy_priv(wiphy)->pd_wdev);
+	if (pd_wdev && _rtw_memcmp(addr, wdev_address(pd_wdev), ETH_ALEN) == _TRUE)
+		match = true;
+	rcu_read_unlock();
+
+	return match;
+}
 #endif
 #endif /* CONFIG_P2P */
 
@@ -319,6 +340,10 @@ void rtw_cfg80211_rx_action_p2p(_adapter *padapter, union recv_frame *rframe);
 void rtw_cfg80211_rx_action(_adapter *adapter, union recv_frame *rframe, const char *msg);
 void rtw_cfg80211_rx_mframe(_adapter *adapter, union recv_frame *rframe, const char *msg);
 void rtw_cfg80211_rx_probe_request(_adapter *padapter, union recv_frame *rframe);
+
+#define RTW_WPSP2PIE_BEACON	0x1
+#define RTW_WPSP2PIE_PROBE_RESP	0x2
+#define RTW_WPSP2PIE_ASSOC_RESP	0x4
 
 int rtw_cfg80211_set_mgnt_wpsp2pie(struct net_device *net, char *buf, int len, int type);
 
